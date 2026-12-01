@@ -11,6 +11,11 @@ node_modules/
 .env.*
 !.env.example
 .admin-local/
+# Residui dell'admin locale: l'archivio vero sta in .admin-local/, queste
+# copie nella radice erano di una fase precedente e non devono tornare.
+credentials.json
+site-state*.json
+site-baseline.json
 
 # artefatti delle verifiche
 reports/

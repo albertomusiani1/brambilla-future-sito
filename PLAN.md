@@ -42,6 +42,19 @@ l'isola del form contatti. Collection `progetti` estendibile via file Markdown.
   Verifiche: 0 errori di tipo su 60 file, 14 test verdi, 24/24 pagine,
   html-validate 0 errori, 61 collegamenti, responsive 48/48, Lighthouse
   100 di accessibilità su tutte le pagine provate.
+- 2026-12-01 21:30 — **L'accesso all'area riservata sarà una credenziale sola.**
+  Scelta del proprietario dopo aver visto le alternative. Di conseguenza
+  tolte la schermata Account (inviti, poteri, revoche) che era stata
+  costruita il 10 novembre, e le sue rotte nell'anteprima: prometteva una
+  cosa che non esisterà. Tolti dalla radice anche i quattro file residui
+  dell'admin locale — `credentials.json` e tre `site-state*.json` — e messi
+  in `.gitignore` perché non ci tornino: su un repository pubblico non ci
+  devono stare, e con questa scelta non servono proprio più.
+- 2026-11-10 — **L'area amministrativa diventa visibile online.** Il pannello
+  di Giorgio (unito il 10 novembre con la pull request #1) parla con un
+  server che esiste solo in sviluppo; `src/admin/anteprima.ts` ne prende il
+  posto nel browser, così l'interfaccia si guarda e si fa evolvere online.
+  Non salva sul sito e lo dichiara in un avviso.
 - 2026-08-30 09:40 — PLAN.md creato. Nessun codice ancora scritto.
 - 2026-08-30 10:05 — Fasi 1–7 completate: setup, design system, layout, tutte le 10 pagine,
   collection con 6 progetti, form contatti con funzione Netlify e 14 test verdi, SEO e
@@ -716,6 +729,30 @@ l'isola del form contatti. Collection `progetti` estendibile via file Markdown.
     perché il browser apre il `<details>` che è bersaglio dell'ancora.
     Alternativa scartata: un accordion scritto a mano, che sarebbe stato
     JavaScript per rifare peggio una cosa che il browser fa già.
+
+64. **Una sola email e una sola password per l'area riservata, tenute fuori
+    dal repository.** Il proprietario ha scelto la via più semplice, dopo
+    aver visto le quattro possibili: niente servizio di identità, niente
+    account multipli, niente inviti. La ragione che ha dato è giusta e va
+    scritta: **dentro l'admin non ci sono dati di nessuno**, quindi non c'è
+    niente da cui proteggere qualcuno.
+
+    Resta però una conseguenza che non è di riservatezza ma di integrità:
+    chi entra non legge, **scrive sul sito**. Il danno possibile non è una
+    fuga di dati, è che qualcuno cambi le pagine del cliente. Si neutralizza
+    a costo zero, e per questo lo facciamo: **la password non sta nel
+    codice**, che è pubblico, ma nelle variabili d'ambiente del sito, e il
+    confronto avviene sul server, mai nel browser. Semplicità identica,
+    rischio tolto.
+
+    Alternative scartate, con la ragione: un servizio di identità dedicato
+    (un fornitore in più per due persone), scriverci un sistema di account
+    completo (due o tre giornate e la responsabilità per anni), e
+    Cloudflare Access (tecnicamente la più solida — la pagina non viene
+    nemmeno servita a chi non è in elenco — ma sposta l'invito fuori dal
+    pannello e richiede una configurazione che il proprietario non vuole).
+    Se un domani servisse distinguere le persone, l'ultima è quella a cui
+    tornare.
 
 ---
 
