@@ -19,7 +19,8 @@ import {
   leggiVariabileFacoltativa,
   leggiVariabileObbligatoria,
   type Mailer,
-} from './lib/mailer.ts';
+  type Variabili,
+} from './mailer.ts';
 
 // ---------------------------------------------------------------------------
 // Costanti di validazione
@@ -165,8 +166,12 @@ export function validaDati(dati: DatiContatto): string[] {
 // ---------------------------------------------------------------------------
 // Verifica antispam (Cloudflare Turnstile)
 // ---------------------------------------------------------------------------
-export async function verificaAntispamReale(token: string, ip: string): Promise<boolean> {
-  const segreto = leggiVariabileObbligatoria('TURNSTILE_SECRET_KEY');
+export async function verificaAntispamReale(
+  token: string,
+  ip: string,
+  variabili: Variabili
+): Promise<boolean> {
+  const segreto = leggiVariabileObbligatoria(variabili, 'TURNSTILE_SECRET_KEY');
 
   const corpo = new URLSearchParams({ secret: segreto, response: token });
   if (ip) corpo.set('remoteip', ip);
@@ -302,7 +307,9 @@ function rispondi(
 }
 
 function indirizzoIp(request: Request): string {
-  const diretto = request.headers.get('x-nf-client-connection-ip');
+  // Cloudflare mette sempre l'indirizzo vero in CF-Connecting-IP e non si
+  // lascia falsificare: il suo bordo riscrive l'intestazione in entrata.
+  const diretto = request.headers.get('cf-connecting-ip');
   if (diretto) return diretto;
   const inoltrato = request.headers.get('x-forwarded-for');
   if (inoltrato) return (inoltrato.split(',')[0] ?? '').trim();
@@ -312,7 +319,7 @@ function indirizzoIp(request: Request): string {
 // ---------------------------------------------------------------------------
 // Gestore
 // ---------------------------------------------------------------------------
-export function creaGestore(dipendenze: Dipendenze) {
+export function creaGestore(dipendenze: Dipendenze, variabili: Variabili = {}) {
   return async function gestore(request: Request): Promise<Response> {
     if (request.method !== 'POST') {
       return rispondi(request, 405, { codice: 'metodo' });
@@ -323,8 +330,8 @@ export function creaGestore(dipendenze: Dipendenze) {
     let destinatario: string;
     let nomeMittente: string;
     try {
-      destinatario = dipendenze.ambiente?.destinatario ?? leggiVariabileObbligatoria('CONTACT_TO_EMAIL');
-      nomeMittente = dipendenze.ambiente?.nomeMittente ?? leggiVariabileObbligatoria('CONTACT_FROM_NAME');
+      destinatario = dipendenze.ambiente?.destinatario ?? leggiVariabileObbligatoria(variabili, 'CONTACT_TO_EMAIL');
+      nomeMittente = dipendenze.ambiente?.nomeMittente ?? leggiVariabileObbligatoria(variabili, 'CONTACT_FROM_NAME');
       dipendenze.mailer.verificaConfigurazione();
     } catch (errore) {
       const dettaglio =
@@ -424,19 +431,19 @@ export function creaGestore(dipendenze: Dipendenze) {
 // ---------------------------------------------------------------------------
 const limitatoreCondiviso = creaLimitatore();
 
-export default async function handler(request: Request): Promise<Response> {
+export default async function handler(request: Request, variabili: Variabili): Promise<Response> {
   const dipendenze: Dipendenze = {
-    mailer: creaMailer(),
-    verificaAntispam: verificaAntispamReale,
+    mailer: creaMailer(variabili),
+    verificaAntispam: (token, ip) => verificaAntispamReale(token, ip, variabili),
     limitatore: limitatoreCondiviso,
   };
 
   try {
-    return await creaGestore(dipendenze)(request);
+    return await creaGestore(dipendenze, variabili)(request);
   } catch (errore) {
     const dettaglio = errore instanceof Error ? errore.message : String(errore);
     console.error('[contatti] errore non gestito:', dettaglio);
-    const destinatarioDiCortesia = leggiVariabileFacoltativa('CONTACT_TO_EMAIL');
+    const destinatarioDiCortesia = leggiVariabileFacoltativa(variabili, 'CONTACT_TO_EMAIL');
     return new Response(
       JSON.stringify({ codice: 'invio', email: destinatarioDiCortesia }),
       {

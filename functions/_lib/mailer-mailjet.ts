@@ -3,6 +3,7 @@ import {
   type EsitoInvio,
   type Mailer,
   type MessaggioEmail,
+  type Variabili,
 } from './mailer.ts';
 
 /**
@@ -29,30 +30,30 @@ interface RispostaInvio {
   Messages?: RispostaMessaggio[];
 }
 
-function credenziali(): { chiave: string; segreto: string } {
+function credenziali(variabili: Variabili): { chiave: string; segreto: string } {
   return {
-    chiave: leggiVariabileObbligatoria('MAILER_API_KEY', 'MAILJET_API_KEY'),
-    segreto: leggiVariabileObbligatoria('MAILER_API_SECRET', 'MAILJET_SECRET_KEY'),
+    chiave: leggiVariabileObbligatoria(variabili, 'MAILER_API_KEY', 'MAILJET_API_KEY'),
+    segreto: leggiVariabileObbligatoria(variabili, 'MAILER_API_SECRET', 'MAILJET_SECRET_KEY'),
   };
 }
 
-function mittente(): { email: string; nome: string } {
+function mittente(variabili: Variabili): { email: string; nome: string } {
   return {
-    email: leggiVariabileObbligatoria('CONTACT_FROM_EMAIL'),
-    nome: leggiVariabileObbligatoria('CONTACT_FROM_NAME'),
+    email: leggiVariabileObbligatoria(variabili, 'CONTACT_FROM_EMAIL'),
+    nome: leggiVariabileObbligatoria(variabili, 'CONTACT_FROM_NAME'),
   };
 }
 
-export function creaMailer(): Mailer {
+export function creaMailer(variabili: Variabili): Mailer {
   return {
     verificaConfigurazione(): void {
-      credenziali();
-      mittente();
+      credenziali(variabili);
+      mittente(variabili);
     },
 
     async inviaEmail(messaggio: MessaggioEmail): Promise<EsitoInvio> {
-      const { chiave, segreto } = credenziali();
-      const da = mittente();
+      const { chiave, segreto } = credenziali(variabili);
+      const da = mittente(variabili);
 
       const corpo = {
         Messages: [
@@ -74,7 +75,9 @@ export function creaMailer(): Mailer {
         ],
       };
 
-      const autorizzazione = Buffer.from(`${chiave}:${segreto}`).toString('base64');
+      // btoa e non Buffer: Cloudflare non espone le API di Node. Le due
+      // chiavi sono ASCII, quindi la conversione è sicura.
+      const autorizzazione = btoa(`${chiave}:${segreto}`);
       const interruttore = AbortSignal.timeout(TIMEOUT_MS);
 
       try {

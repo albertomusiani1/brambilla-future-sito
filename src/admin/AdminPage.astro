@@ -13,7 +13,26 @@ const { pagina = 'dashboard' } = Astro.props;
 const enabled = import.meta.env.DEV || import.meta.env['PUBLIC_ADMIN'] !== 'off';
 const anteprima = !import.meta.env.DEV;
 const progetti = enabled ? (await getCollection('progetti')).map(p => ({ id: p.id, data: p.data, body: p.body ?? '', stato: 'pubblicato' })) : [];
-const seed = JSON.stringify({ progetti, committenti: enabled ? committenti : [] });
+
+/**
+ * CHE COSA FINISCE NELLA PAGINA PUBBLICATA, E PERCHE' NON TUTTO.
+ *
+ * Questo "seme" e' il contenuto di partenza che il pannello mostra. In
+ * sviluppo e' l'anagrafica intera, committenti nascosti compresi: serve a
+ * Giorgio per lavorarci.
+ *
+ * Online no. La pagina /admin/progetti e' un file pubblico: chiunque ne
+ * conosca l'indirizzo puo' leggerne il sorgente, prima e indipendentemente da
+ * qualunque accesso, perche' il controllo della password avviene dopo, nel
+ * browser. Quindi nel seme pubblicato entra SOLO cio' che e' gia' visibile
+ * sul sito. I committenti marcati `visibile: false` restano fuori: oggi sono
+ * nomi di comodo, ma il giorno in cui fossero clienti veri non ancora
+ * annunciati, pubblicarli qui sarebbe un errore serio e silenzioso.
+ *
+ * Lo verifica scripts/check-admin.mjs, che fallisce se un nascosto riappare.
+ */
+const committentiDelSeme = import.meta.env.DEV ? committenti : committenti.filter((c) => c.visibile);
+const seed = JSON.stringify({ progetti, committenti: enabled ? committentiDelSeme : [] });
 ---
 <!doctype html>
 <html lang="it">
@@ -21,9 +40,9 @@ const seed = JSON.stringify({ progetti, committenti: enabled ? committenti : [] 
   <body class="admin">
     {enabled && pagina === 'login' ? <main class="login-page">
       <img class="login-brand" src="/img/logo-projectune.svg" alt="PROJECTUNE" />
-      {anteprima && <p class="avviso-anteprima">Anteprima · qui qualunque credenziale entra. Online l'accesso sarà una sola email e una sola password, verificate dal server.</p>}
+      {anteprima && <p class="avviso-anteprima">Accesso reale: email e password sono verificate dal server e non stanno nel codice del sito. Quello che non è ancora collegato è il salvataggio: le modifiche restano in questo browser.</p>}
       <div class="panel"><p class="eyebrow">Area proprietario</p><h1>Accedi.</h1>
-        <form id="login-form"><label>Username<input name="username" type="text" autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" required /></label><button type="submit">Accedi</button><p id="login-error" role="alert"></p></form>
+        <form id="login-form"><label>{anteprima ? 'Email' : 'Username'}<input name="username" type={anteprima ? 'email' : 'text'} autocomplete="username" required /></label><label>Password<input name="password" type="password" autocomplete="current-password" required /></label><button type="submit">Accedi</button><p id="login-error" role="alert"></p></form>
       </div><a href="/">← Torna al sito</a>
     </main> : enabled ? <>
       <a class="skip" href="#workspace">Vai al contenuto</a>
@@ -96,7 +115,7 @@ const seed = JSON.stringify({ progetti, committenti: enabled ? committenti : [] 
         <dialog id="asset-viewer" aria-labelledby="asset-title"><div class="section-head"><h2 id="asset-title">Immagine</h2><button data-close="asset-viewer" class="close-dialog" aria-label="Chiudi immagine" type="button">×</button></div><img id="asset-image" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" /><div class="actions"><button id="asset-replace" type="button">Sostituisci</button><button id="asset-remove" type="button" class="secondary">Rimuovi</button></div></dialog>
         <div id="admin-seed" data-seed={seed} hidden></div>
       </>}
-      <dialog id="credenziali" aria-labelledby="credenziali-title"><div class="section-head"><h2 id="credenziali-title">Credenziali di accesso</h2><button data-close="credenziali" class="close-dialog" aria-label="Chiudi credenziali" type="button">×</button></div><form id="credentials-form"><label>Password attuale<input name="currentPassword" type="password" autocomplete="current-password" required /></label><label>Nuovo username<input name="username" type="text" autocomplete="username" required minlength="3" maxlength="50" pattern="[a-zA-Z0-9._-]+" /></label><label>Nuova password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="256" /></label><label>Ripeti nuova password<input name="repeat" type="password" autocomplete="new-password" required minlength="8" /></label><button type="submit">Aggiorna credenziali</button><p id="credentials-error" role="alert"></p></form></dialog>
+      <dialog id="credenziali" aria-labelledby="credenziali-title"><div class="section-head"><h2 id="credenziali-title">Credenziali di accesso</h2><button data-close="credenziali" class="close-dialog" aria-label="Chiudi credenziali" type="button">×</button></div>{anteprima && <p class="avviso-anteprima">Online la password non si cambia da qui: sta nelle impostazioni del sito, fuori dal codice. Chiedi a chi amministra il sito di aggiornarla.</p>}<form id="credentials-form"><label>Password attuale<input name="currentPassword" type="password" autocomplete="current-password" required /></label><label>Nuovo username<input name="username" type="text" autocomplete="username" required minlength="3" maxlength="50" pattern="[a-zA-Z0-9._-]+" /></label><label>Nuova password<input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="256" /></label><label>Ripeti nuova password<input name="repeat" type="password" autocomplete="new-password" required minlength="8" /></label><button type="submit">Aggiorna credenziali</button><p id="credentials-error" role="alert"></p></form></dialog>
       <dialog id="conferma" aria-labelledby="conferma-title"><div class="section-head"><h2 id="conferma-title">Conferma</h2><button data-close="conferma" class="close-dialog" aria-label="Annulla" type="button">×</button></div><p id="conferma-message"></p><div id="conferma-actions" class="actions"></div></dialog>
       <noscript>Il prototipo richiede JavaScript per gestire i contenuti locali.</noscript>
     </> : <main><h1>Prototipo amministrativo disattivato</h1><p>Disponibile solo in sviluppo locale. Questa pagina non offre accesso amministrativo.</p><a href="/">Torna al sito</a></main>}

@@ -7,8 +7,16 @@
  * "PUNTO DI SOSTITUZIONE": per cambiare servizio si scrive un nuovo file
  * `mailer-<fornitore>.ts` che esporta `creaMailer` e si cambia quella riga.
  *
- * `contact.ts` importa solo da qui e non conosce il fornitore.
+ * `contatti.ts` importa solo da qui e non conosce il fornitore.
+ *
+ * Le variabili d'ambiente non si leggono più da `process.env`: su Cloudflare
+ * non esiste. Arrivano come parametro `variabili`, che la funzione riceve
+ * dalla piattaforma a ogni richiesta. In cambio il codice diventa anche più
+ * facile da provare: un test passa un oggetto finto e non tocca l'ambiente.
  */
+
+/** Le variabili d'ambiente del sito, come le consegna la piattaforma. */
+export type Variabili = Record<string, string | undefined>;
 
 export interface MessaggioEmail {
   /** Indirizzo del destinatario. */
@@ -59,9 +67,9 @@ export class ConfigurazioneMancante extends Error {
  * Accetta più nomi alternativi: il primo valorizzato vince.
  * L'errore nomina il primo nome, quello preferito.
  */
-export function leggiVariabileObbligatoria(...nomi: string[]): string {
+export function leggiVariabileObbligatoria(variabili: Variabili, ...nomi: string[]): string {
   for (const nome of nomi) {
-    const valore = process.env[nome];
+    const valore = variabili[nome];
     if (typeof valore === 'string' && valore.trim() !== '') {
       return valore.trim();
     }
@@ -69,8 +77,8 @@ export function leggiVariabileObbligatoria(...nomi: string[]): string {
   throw new ConfigurazioneMancante(nomi[0] ?? 'sconosciuta');
 }
 
-export function leggiVariabileFacoltativa(nome: string, predefinito = ''): string {
-  const valore = process.env[nome];
+export function leggiVariabileFacoltativa(variabili: Variabili, nome: string, predefinito = ''): string {
+  const valore = variabili[nome];
   return typeof valore === 'string' && valore.trim() !== '' ? valore.trim() : predefinito;
 }
 
@@ -82,6 +90,6 @@ export function leggiVariabileFacoltativa(nome: string, predefinito = ''): strin
 import { creaMailer as creaMailerAttivo } from './mailer-mailjet.ts';
 
 /** Restituisce l'implementazione attiva del mailer. */
-export function creaMailer(): Mailer {
-  return creaMailerAttivo();
+export function creaMailer(variabili: Variabili): Mailer {
+  return creaMailerAttivo(variabili);
 }

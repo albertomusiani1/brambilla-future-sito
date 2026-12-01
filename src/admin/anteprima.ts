@@ -3,10 +3,12 @@
  *
  * L'admin di Giorgio parla con un server che esiste solo in sviluppo: un
  * plugin di Vite serve `/__admin/auth/*`, `/__admin/site` e `/__admin/upload`.
- * Online quel server non c'è, e non può esserci: il sito è statico.
+ * Online l'accesso c'è davvero: `/__admin/auth/*` lo serve una funzione su
+ * Cloudflare, che confronta email e password con quelle tenute nelle
+ * impostazioni del sito. Quello che ancora non c'è è il salvataggio.
  *
  * Questo modulo mette al suo posto un sostituto che vive **nel browser di chi
- * guarda**. Intercetta le stesse rotte e risponde con lo stesso formato,
+ * guarda**. Intercetta le rotte dei contenuti e risponde con lo stesso formato,
  * tenendo i dati in `localStorage`. Il risultato è che l'interfaccia si può
  * aprire, sfogliare, modificare e riordinare online esattamente come in
  * locale — per deciderne l'aspetto e il funzionamento senza installare niente.
@@ -15,9 +17,9 @@
  *  · non salva niente sul sito. «Pubblica» scrive nel tuo browser, non nei
  *    file del repository. Chi apre la pagina da un altro computer vede i
  *    contenuti di partenza;
- *  · non protegge niente. Il login accetta qualunque cosa, perché una
- *    verifica fatta nel browser è una verifica che chiunque può scavalcare.
- *    Per questo la pagina lo dichiara in cima, a caratteri grandi.
+ *  · non decide più chi entra: l'accesso passa al server vero e questo
+ *    modulo non lo tocca. Una verifica fatta nel browser sarebbe una verifica
+ *    che chiunque può scavalcare.
  *
  * In sviluppo questo file non fa assolutamente nulla: `import.meta.env.DEV` è
  * vero, la funzione non viene installata, e l'admin continua a parlare col
@@ -35,8 +37,6 @@ interface Archivio {
   revisione: number;
   stato: unknown;
   partenza: unknown;
-  username: string;
-  dentro: boolean;
 }
 
 function installa(): void {
@@ -48,8 +48,6 @@ function installa(): void {
     revisione: 0,
     stato: null,
     partenza: null,
-    username: 'admin',
-    dentro: false,
   };
 
   const leggi = (): Archivio => {
@@ -106,40 +104,6 @@ function installa(): void {
   async function rispondi(percorso: string, metodo: string, corpo: BodyInit | null | undefined): Promise<Response> {
     const archivio = leggi();
 
-    // --- accesso ---------------------------------------------------------
-    if (percorso === '/__admin/auth/session') {
-      return archivio.dentro
-        ? json({ username: archivio.username })
-        : json({ error: 'Accesso richiesto.' }, 401);
-    }
-
-    /**
-     * Nell'anteprima qualunque credenziale entra, e la pagina lo dichiara.
-     * Online, quando ci sarà il server, questa stessa chiamata confronterà
-     * email e password con quelle tenute nelle impostazioni del sito —
-     * fuori dal repository, che è pubblico.
-     */
-    if (percorso === '/__admin/auth/login') {
-      const dati = JSON.parse(String(corpo ?? '{}')) as { username?: string };
-      archivio.dentro = true;
-      if (dati.username) archivio.username = dati.username;
-      scrivi(archivio);
-      return json({ username: archivio.username });
-    }
-
-    if (percorso === '/__admin/auth/logout') {
-      archivio.dentro = false;
-      scrivi(archivio);
-      return json({ ok: true });
-    }
-
-    if (percorso === '/__admin/auth/credentials') {
-      const dati = JSON.parse(String(corpo ?? '{}')) as { username?: string };
-      if (dati.username) archivio.username = dati.username;
-      scrivi(archivio);
-      return json({ username: archivio.username });
-    }
-
     // --- contenuti -------------------------------------------------------
     if (percorso === '/__admin/site') {
       if (archivio.partenza === null) {
@@ -191,7 +155,12 @@ function installa(): void {
     const indirizzo =
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const percorso = new URL(indirizzo, location.origin).pathname;
-    if (!percorso.startsWith('/__admin/')) return fetchVero(input, init);
+    // L'accesso NON si finge più: `/__admin/auth/...` va al server vero, che
+    // confronta email e password con quelle tenute nelle impostazioni del
+    // sito. Qui restano solo i contenuti, che online non salvano ancora.
+    if (!percorso.startsWith('/__admin/') || percorso.startsWith('/__admin/auth/')) {
+      return fetchVero(input, init);
+    }
     try {
       return await rispondi(percorso, init?.method ?? 'GET', init?.body);
     } catch (errore) {

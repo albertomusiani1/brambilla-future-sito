@@ -27,3 +27,9 @@ npm-debug.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Cache di lavoro del simulatore di Cloudflare: si rigenera da sé.
+.wrangler/
+# Variabili locali per `wrangler pages dev`: contengono valori veri.
+.dev.vars
+.dev.vars.*

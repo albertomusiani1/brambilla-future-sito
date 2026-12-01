@@ -43,7 +43,9 @@
     "yaml": "2.9.0"
   },
   "devDependencies": {
+    "devalue": "^5.9.2",
+    "html-validate": "^10.3.0",
     "playwright": "^1.62.1",
-    "devalue": "^5.9.2"
+    "wrangler": "^4.68.0"
   }
 }

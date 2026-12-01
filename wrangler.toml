@@ -1,0 +1,20 @@
+# Configurazione di Cloudflare Pages.
+#
+# Sostituisce netlify.toml. È molto più corta perché due cose che là erano
+# righe di configurazione qui sono convenzioni:
+#   - le intestazioni HTTP stanno in public/_headers;
+#   - le funzioni stanno nella cartella functions/ e il loro indirizzo è il
+#     loro percorso, quindi non serve più nessun reindirizzamento per
+#     mandare /api/contatti alla funzione giusta.
+#
+# Le variabili d'ambiente NON stanno qui: si impostano nel pannello di
+# Cloudflare, in Settings → Variables and Secrets. I nomi sono elencati in
+# .env.example con valori finti.
+
+name = "projectune"
+pages_build_output_dir = "dist"
+
+# La data fissa il comportamento della piattaforma: il codice continuerà a
+# girare com'è stato provato anche quando Cloudflare cambierà i valori
+# predefiniti. Si alza di proposito, non per caso.
+compatibility_date = "2025-09-01"

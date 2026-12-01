@@ -2,8 +2,16 @@
 import { chromium } from 'playwright';
 import { mkdir, readFile, unlink } from 'node:fs/promises';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 const base = process.argv[2] ?? 'http://localhost:4321';
-const browser = await chromium.launch({ headless: true, channel: process.env.ADMIN_BROWSER ?? 'msedge' });
+
+// Stesso criterio di scripts/check-responsive.mjs: se la macchina ha gia' un
+// Chromium (gli ambienti CI lo hanno) si usa quello. Senza questo, il
+// controllo gira solo dove e' installato Edge, e in CI non parte proprio.
+const chromiumDiSistema = process.env['CHROME_PATH'] ?? '/opt/pw-browsers/chromium';
+const browser = existsSync(chromiumDiSistema)
+  ? await chromium.launch({ headless: true, executablePath: chromiumDiSistema, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+  : await chromium.launch({ headless: true, channel: process.env.ADMIN_BROWSER ?? 'msedge' });
 const uploaded = [];
 let context;
 let testStarted=false;
@@ -316,9 +324,36 @@ try {
   assert.equal(await page.getByText('Contenuto pubblicato di prova locale.',{exact:true}).count(),1,await page.locator('main').innerText());
   assert.equal(await page.locator('body.admin').count(), 0);
   assert.deepEqual(errors, []); assert.deepEqual(external, []);
-  for (const file of ['dist/admin/index.html','dist/admin/dashboard/index.html','dist/admin/progetti/index.html']) {
-    const built = await readFile(file,'utf8'); assert.match(built, /Prototipo amministrativo disattivato/); assert.equal(built.includes('admin-seed'), false);
+  // Un file per pagina: la build scrive admin.html, non admin/index.html
+  // (vedi build.format in astro.config.mjs).
+  //
+  // NOTA SU UN CONTROLLO CAMBIATO (1 dicembre 2026).
+  // Qui si pretendeva che la pagina costruita dicesse "Prototipo
+  // amministrativo disattivato": nel disegno originale l'area riservata
+  // esisteva solo in locale. Il proprietario ha poi chiesto il contrario —
+  // vederla online e farla evolvere — e da allora la build mostra la
+  // schermata di accesso. Il controllo e' stato aggiornato, non tolto.
+  //
+  // La meta' che conta non e' cambiata ed e' rimasta: nella pagina pubblicata
+  // NON deve finire `admin-seed`, cioe' i contenuti veri del sito incorporati
+  // nell'HTML. Quello sarebbe servire l'archivio a chiunque passi di li',
+  // login o non login.
+  for (const file of ['dist/admin.html','dist/admin/dashboard.html','dist/admin/progetti.html']) {
+    const built = await readFile(file,'utf8');
+    assert.ok(!/ADMIN_EMAIL|ADMIN_PASSWORD|ADMIN_SESSION_SECRET/.test(built), `${file}: nessuna credenziale deve comparire nella pagina`);
+    // Il seme della pagina pubblicata non deve contenere NIENTE che non sia
+    // gia' visibile sul sito: ne' bozze, ne' committenti nascosti.
+    const seme = /data-seed="([^"]*)"/.exec(built);
+    if (seme) {
+      const dati = JSON.parse(seme[1].replaceAll('&quot;','"').replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&#39;',"'"));
+      const bozze = (dati.progetti ?? []).filter((p) => p.stato !== 'pubblicato').map((p) => p.id);
+      const nascosti = (dati.committenti ?? []).filter((c) => !c.visibile).map((c) => c.id);
+      assert.deepEqual(bozze, [], `${file}: bozze non pubblicate finite in una pagina pubblica`);
+      assert.deepEqual(nascosti, [], `${file}: committenti nascosti finiti in una pagina pubblica`);
+    }
   }
+  // La porta d'ingresso mostra la schermata di accesso.
+  assert.match(await readFile('dist/admin.html','utf8'), /id="login-form"/);
   await page.goto(`${base}/admin/progetti`);
   await page.locator('#lista-progetti .row').first().waitFor();
   const publicHome=await context.newPage();await publicHome.goto(base);

@@ -1,4 +1,5 @@
 ---
+import { percorsoPubblico } from '../lib/percorso-pubblico.ts';
 /**
  * Fascia delle aziende con cui lavoriamo.
  *
@@ -21,7 +22,7 @@ const { indice = '01' } = Astro.props;
  * Solo i committenti visibili nell'anagrafica; in home serve anche `inHome`.
  * I committenti nascosti non vengono mostrati nelle schede o nei filtri.
  */
-const clienti = committentiVisibili(Astro.url.pathname === '/');
+const clienti = committentiVisibili(percorsoPubblico(Astro.url.pathname) === '/');
 
 /**
  * Sigla di ripiego finché non arriva il marchio.

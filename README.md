@@ -49,7 +49,8 @@ script non dichiarato.
 14. [Come funziona il modulo contatti](#come-funziona-il-modulo-contatti)
 15. [Come cambiare fornitore di posta](#come-cambiare-fornitore-di-posta)
 16. [Come aggiungere l'inglese](#come-aggiungere-linglese)
-17. [Deploy su Netlify](#deploy-su-netlify)
+17. [Deploy su Cloudflare Pages](#deploy-su-cloudflare-pages)
+17b. [L'accesso all'area riservata](#laccesso-allarea-riservata)
 18. [Verifiche](#verifiche)
 
 ---
@@ -105,9 +106,10 @@ terminale.
 ```
 ├── astro.config.mjs          Configurazione: dominio, i18n, sitemap
 ├── brand/                    Il marchio originale del cliente (PDF vettoriale)
-├── netlify.toml              Deploy, redirect e header di sicurezza
+├── wrangler.toml             Configurazione di Cloudflare Pages
+├── public/_headers           Header di sicurezza e cache
 ├── .env.example              Elenco delle variabili d'ambiente (valori fittizi)
-├── netlify/functions/
+├── functions/               Codice che gira sul server (Cloudflare)
 │   ├── contact.ts            Riceve il modulo: validazione, antispam, invio
 │   └── lib/
 │       ├── mailer.ts         Interfaccia astratta di invio email
@@ -260,7 +262,7 @@ mandato: sono poche e sono tutte elencate qui.
 | **Testi veri dei lavori** | `src/content/progetti/*.md`: le sei schede di oggi sono esempi coerenti con quello che sapete fare, non commesse realmente svolte |
 | **Marchi dei committenti** | `public/img/clienti/`, poi il campo `logo` in `src/lib/committenti.ts` (vedi più sotto) |
 | **Dominio definitivo** | `astro.config.mjs`, costante `DOMINIO_DEFINITIVO` |
-| **Chiavi di posta e antispam** | Variabili d'ambiente su Netlify (vedi più sotto) |
+| **Chiavi di posta e antispam** | Variabili d'ambiente su Cloudflare (vedi più sotto) |
 
 Finché la via non c'è, il sito **non la scrive**: l'indirizzo mostra solo
 «Castel Maggiore (BO)» e i dati strutturati per Google omettono la via invece di
@@ -293,12 +295,14 @@ strutturati per Google leggono tutti da qui.
 | `astro.config.mjs` | `DOMINIO_DEFINITIVO`: da `https://www.projectune.it` (segnaposto) al dominio vero |
 
 Il `robots.txt` e la sitemap si allineano da soli: sono generati alla build a
-partire dall'indirizzo del sito, non scritti a mano. Su Netlify non serve
+partire dall'indirizzo del sito, non scritti a mano. Su Cloudflare non serve
 nemmeno toccare `DOMINIO_DEFINITIVO` per un deploy di prova: la configurazione
-legge la variabile `URL` che Netlify valorizza da sola con l'indirizzo del sito.
+legge la variabile `SITE_URL`, da impostare una volta nelle impostazioni del
+sito. (Su Netlify c'era una variabile `URL` fornita d'ufficio; Cloudflare non
+la fornisce, quindi va scritta a mano.)
 
 L'ordine di precedenza è: variabile `SITE_URL` se la imposti tu → variabile
-`URL` di Netlify → `DOMINIO_DEFINITIVO`.
+`SITE_URL` → `DOMINIO_DEFINITIVO`.
 
 ### 3. Testi delle pagine
 
@@ -346,7 +350,7 @@ modulo contatti risponde con un errore di configurazione.
 
 L'elenco completo con valori fittizi è in `.env.example`. **Nessuna chiave sta
 nel codice**: sono tutte lette da `process.env` e vanno impostate nel pannello
-dell'hosting (su Netlify: *Site configuration → Environment variables*).
+dell'hosting (su Cloudflare: *Settings → Variables and Secrets*).
 
 | Variabile | A che serve | Dove si ottiene |
 |---|---|---|
@@ -531,7 +535,7 @@ npm run build:tema2    # tema 2
 npm run dev:tema2      # per guardarlo mentre si lavora
 ```
 
-Su Netlify si ottiene lo stesso risultato aggiungendo `PUBLIC_TEMA=2` fra le
+Su Cloudflare si ottiene lo stesso risultato aggiungendo `PUBLIC_TEMA=2` fra le
 variabili d'ambiente del sito.
 
 **Come è fatto, e perché così.** `src/lib/tema.ts` legge la variabile e
@@ -706,8 +710,11 @@ rendere i marchi cliccabili.
 
 ## Come funziona il modulo contatti
 
-1. Il modulo fa `POST` a `/api/contatti`, che `netlify.toml` inoltra alla
-   funzione `netlify/functions/contact.ts`.
+1. Il modulo fa `POST` a `/api/contatti`. Non serve nessun inoltro: su
+   Cloudflare l'indirizzo di una funzione è il suo percorso, e il file è
+   `functions/api/contatti.ts`. Quel file è solo un adattatore di dodici
+   righe; la sostanza sta in `functions/_lib/contatti.ts`, che non sa dove
+   gira ed è provato da `tests/contact.test.ts`.
 2. La funzione controlla, **in quest'ordine**:
    - **honeypot** — un campo nascosto via CSS che gli umani non vedono. Se è
      pieno risponde 200 fingendo successo e butta via la richiesta;
@@ -747,7 +754,7 @@ fornitore**: importa solo `Mailer` e `creaMailer` da `lib/mailer.ts`.
 
 Per passare, per esempio, a **Resend**:
 
-**1.** Creare `netlify/functions/lib/mailer-resend.ts` con la stessa firma:
+**1.** Creare `functions/_lib/mailer-resend.ts` con la stessa firma:
 
 ```ts
 import {
@@ -809,7 +816,7 @@ export function creaMailer(): Mailer {
 }
 ```
 
-**2.** Cambiare **una riga** in `netlify/functions/lib/mailer.ts`, quella marcata
+**2.** Cambiare **una riga** in `functions/_lib/mailer.ts`, quella marcata
 `PUNTO DI SOSTITUZIONE DEL FORNITORE`:
 
 ```diff
@@ -882,43 +889,153 @@ Il lavoro è tutto di traduzione: nessun componente va rifattorizzato.
 
 ---
 
-## Deploy su Netlify
+## Deploy su Cloudflare Pages
 
-> **I deploy si pagano, e sono contati.** Netlify conta ogni pubblicazione di
-> produzione a crediti, e il piano gratuito ne comprende una quota mensile.
-> Misurato sul progetto vero: **15 crediti a deploy**, cioè una ventina di
-> pubblicazioni al mese. Traffico e richieste non contano quasi niente (meno di
-> un credito in un mese intero): **quello che consuma è il numero di push**.
+> **Perché abbiamo lasciato Netlify.** Netlify conta ogni pubblicazione di
+> produzione a crediti: misurati sul progetto vero, **15 crediti a deploy**,
+> cioè una ventina di pubblicazioni al mese sul piano gratuito. Non era il
+> traffico a consumare — meno di un credito in un mese intero — erano i push.
+> Con un sito che si aggiorna spesso, e con un'area riservata da far evolvere,
+> quel tetto arrivava addosso ogni mese.
 >
-> Per questo `netlify.toml` porta una regola `ignore` che **salta la build
-> quando un commit tocca solo i file `.md`**: documentazione aggiornata, sito
-> identico, nessun deploy. Nella storia del progetto avrebbe risparmiato un
-> quarto delle pubblicazioni.
->
-> Le altre due abitudini che fanno la differenza, e non costano niente:
-> raggruppare più modifiche in un push solo invece di pubblicare a ogni
-> ritocco, e lavorare su un ramo — le anteprime di ramo servono proprio a
-> guardare una modifica senza pubblicarla.
+> Cloudflare Pages conta **500 build al mese** e traffico illimitato. Il
+> problema sparisce invece di essere amministrato.
 
-1. Collegare il repository a Netlify. `netlify.toml` contiene già comando di
-   build (`npm run build`), cartella pubblicata (`dist`) e cartella delle
-   funzioni (`netlify/functions`).
-2. Impostare le variabili d'ambiente elencate sopra.
-3. Collegare il dominio. Non serve toccare nessun file: `astro.config.mjs`
-   legge la variabile `URL` che Netlify valorizza da sola, e `robots.txt` e
-   sitemap si allineano di conseguenza. Aggiorna `DOMINIO_DEFINITIVO` solo per
-   far coincidere anche le build fatte fuori da Netlify.
-4. `netlify.toml` imposta anche:
-   - il blocco dell'indicizzazione, da togliere quando i contenuti sono veri
-     (vedi la sezione precedente);
-   - gli header di sicurezza (CSP, `X-Frame-Options`, `Referrer-Policy`,
-     `Permissions-Policy`, HSTS);
-   - la riscrittura di `/api/contatti` verso la funzione del modulo;
-   - la cache di un anno per font e file con impronta nel nome.
+1. Collegare il repository a Cloudflare Pages. `wrangler.toml` contiene già
+   comando e cartella: build `npm run build`, pubblicazione `dist`.
+2. Impostare le variabili d'ambiente elencate sopra, in
+   *Settings → Variables and Secrets*. Quelle dell'accesso
+   (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`) vanno marcate
+   come **Secret**, così restano nascoste anche nel pannello.
+3. Collegare il dominio. `astro.config.mjs` legge la variabile `SITE_URL`:
+   su Cloudflare va impostata a mano una volta (Netlify la forniva da sé con
+   il nome `URL`). Finché non c'è, vale `DOMINIO_DEFINITIVO` nel file.
+4. Le funzioni non vanno configurate: tutto ciò che sta in `functions/`
+   diventa un indirizzo, e il percorso del file è l'indirizzo.
 
-Se in futuro si aggiunge una risorsa da un dominio terzo (un video, una mappa
-interattiva) va aggiunta anche alla `Content-Security-Policy`, altrimenti il
-browser la blocca.
+### Le tre differenze vere emerse nel trasloco
+
+Non sono dettagli: due erano errori silenziosi, trovati solo provando il sito
+sul simulatore di Cloudflare invece che fidandosi.
+
+**1. La barra finale, al contrario.** Netlify toglieva da sé la barra finale
+dagli indirizzi; Cloudflare, con le pagine scritte come cartelle, la
+**aggiunge**. Ogni pagina avrebbe risposto con un rimando a un indirizzo
+diverso da quello che dichiara come ufficiale: lento per chi naviga, ambiguo
+per i motori. Risolto con `build.format: 'file'` in `astro.config.mjs` — una
+pagina, un file — che inverte il verso. Il contraccolpo è che dentro le pagine
+`Astro.url.pathname` porta il `.html`, e per questo esiste
+`src/lib/percorso-pubblico.ts`: l'unico posto dove la differenza va
+riconciliata.
+
+**2. Niente `process.env`.** Le funzioni di Cloudflare non girano su Node: le
+variabili arrivano come parametro, non da `process.env`, e non esistono
+`Buffer` né le altre API di Node. Le due funzioni sono state cambiate di
+conseguenza (`btoa` al posto di `Buffer`, variabili passate esplicitamente),
+e in cambio ora si provano con un test che passa un ambiente finto.
+
+**3. Non c'è la regola `ignore`.** Netlify poteva saltare la build quando un
+commit toccava solo i `.md`. Su Cloudflare l'equivalente si imposta nel
+pannello (*Build watch paths*) e non in un file del repository. Con 500 build
+al mese non è più una necessità, ma se si volesse: escludere `*.md` e
+`reports/`.
+
+### Cose che non sono cambiate
+
+Gli header di sicurezza sono gli stessi, trascritti senza ritocchi in
+`public/_headers`: CSP, `X-Frame-Options`, `Referrer-Policy`,
+`Permissions-Policy`, HSTS, e la cache di un anno per font e file con impronta
+nel nome. Se in futuro si aggiunge una risorsa da un dominio terzo va aggiunta
+anche alla `Content-Security-Policy`, altrimenti il browser la blocca.
+
+---
+
+## L'accesso all'area riservata
+
+L'area riservata si apre con **una sola email e una sola password**. Non c'è
+un servizio di identità esterno, non ci sono account multipli, non ci sono
+inviti: è la scelta del proprietario, presa sapendo che dentro non ci sono
+dati di nessuno.
+
+### Dove stanno le credenziali, e perché non nel codice
+
+Nelle **impostazioni del sito su Cloudflare**, come variabili d'ambiente. Mai
+nel repository, che è pubblico. Nel codice compaiono solo i loro nomi:
+
+| Variabile | Che cos'è |
+|---|---|
+| `ADMIN_EMAIL` | L'indirizzo con cui si entra. Maiuscole e spazi non contano. |
+| `ADMIN_PASSWORD` | La password. Qui invece conta tutto, lettera per lettera. |
+| `ADMIN_SESSION_SECRET` | Il segreto con cui il server firma la sessione. Non lo conosce nessuno, nemmeno chi entra. Almeno 32 caratteri casuali. |
+
+Se ne genera uno così:
+
+```bash
+node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"
+```
+
+### Come si cambia la password (ed è anche il «password dimenticata»)
+
+Si cambia il valore di `ADMIN_PASSWORD` nelle impostazioni del sito. Non serve
+toccare il codice né ricostruire niente: le variabili si leggono a ogni
+richiesta, quindi la nuova password vale dal secondo dopo. Chi ha già la
+sessione aperta resta dentro.
+
+**Per buttare fuori tutti subito, da ogni dispositivo** — la cosa da fare se un
+computer con l'accesso aperto viene perso — si cambia invece
+`ADMIN_SESSION_SECRET`: da quel momento nessuna sessione in circolazione viene
+più riconosciuta.
+
+### Come funziona, in breve
+
+Quando l'accesso va a buon fine il server consegna al browser un biglietto:
+una data di scadenza accompagnata da una firma calcolata con
+`ADMIN_SESSION_SECRET`. Il browser può leggerlo ma non fabbricarne uno nuovo
+né spostarne la scadenza — cambiando un carattere la firma non torna. Dura
+**30 giorni**.
+
+Il biglietto viaggia in un cookie `HttpOnly` (nessuno script della pagina può
+leggerlo), `Secure` (solo su connessione cifrata) e `SameSite=Strict` (il
+browser non lo allega alle richieste che partono da altri siti).
+
+Non c'è un elenco di sessioni da nessuna parte, perché non c'è un archivio:
+la prova sta tutta dentro il biglietto. È il motivo per cui l'unico modo di
+invalidare le sessioni è cambiare il segreto.
+
+### Che cosa protegge, e che cosa no — detto chiaro
+
+Protegge **le operazioni di scrittura**. Il controllo è una funzione sola,
+`richiediSessione` in `functions/_lib/accesso.ts`, da mettere in cima a ogni
+funzione che salva qualcosa: così non ci si può dimenticare un pezzo.
+
+Non nasconde **le pagine** dell'area riservata. Il sito è fatto di file già
+pronti: chi conosce l'indirizzo `/admin/progetti` può scaricarne il sorgente
+senza essere entrato, e ci trova il pannello con i progetti già pubblici sul
+sito. È una conseguenza accettata della scelta più semplice. Due cose però
+sono garantite, e un controllo automatico le verifica a ogni build
+(`scripts/check-admin.mjs`):
+
+- nel sorgente della pagina **non finisce nessuna credenziale**;
+- nel sorgente **non finisce niente che non sia già pubblico**: né bozze non
+  pubblicate, né committenti marcati `visibile: false`.
+
+### Contro i tentativi a tappeto
+
+Ogni tentativo di accesso costa mezzo secondo, riuscito o fallito — non si
+nota quando entri, ma rende inutilizzabile il provare password a raffica. Dopo
+cinque tentativi sbagliati dallo stesso indirizzo si blocca per dieci minuti.
+
+Onestà sul secondo: il conteggio vive nella memoria di una singola copia della
+funzione, e Cloudflare ne tiene molte. È un dosso, non un muro. Il muro è il
+ritardo, che vale sempre, unito a una password lunga.
+
+### In sviluppo non cambia niente
+
+Sul computer di chi sviluppa continua a girare il server di Giorgio
+(`scripts/admin-auth.mjs`), con il suo username, la sua password locale e il
+cambio credenziali dalla schermata. Gli indirizzi sono gli stessi
+(`/__admin/auth/login`, `/logout`, `/session`), quindi il pannello non sa in
+quale dei due posti si trova e funziona identico.
 
 ---
 
@@ -930,8 +1047,8 @@ indirizzo e recapiti sono inventati, e la home li dichiara ai motori come scheda
 aziendale (dati strutturati `LocalBusiness`). Un'anagrafica finta indicizzata si
 toglie male, perché i motori tengono le pagine in cache per settimane.
 
-Il blocco è in `netlify.toml`, nel blocco marcato **BLOCCO DELL'INDICIZZAZIONE**:
-un'intestazione `X-Robots-Tag: noindex, nofollow` su tutte le pagine.
+Il blocco è in `public/_headers`, nella sezione `/*`: un'intestazione
+`X-Robots-Tag: noindex, nofollow` su tutte le pagine.
 
 Attenzione a una distinzione che confonde spesso:
 
@@ -948,9 +1065,8 @@ questo sito lascia passare tutto e il divieto sta nell'intestazione.
 
 **Per aprire il sito a Google**, quando dentro ci sono i dati veri:
 
-1. cancella il blocco `[[headers]]` marcato *BLOCCO DELL'INDICIZZAZIONE* in
-   `netlify.toml`;
-2. commit e push: Netlify ripubblica da solo;
+1. cancella la riga `X-Robots-Tag: noindex, nofollow` in `public/_headers`;
+2. commit e push: Cloudflare ripubblica da solo;
 3. verifica che l'intestazione sia sparita (in Chrome: F12 → scheda *Rete* →
    ricarica → clic sulla prima riga → *Intestazioni risposta*);
 4. registra il sito su Google Search Console e invia `sitemap-index.xml`.

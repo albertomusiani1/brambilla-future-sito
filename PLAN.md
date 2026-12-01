@@ -42,6 +42,12 @@ l'isola del form contatti. Collection `progetti` estendibile via file Markdown.
   Verifiche: 0 errori di tipo su 60 file, 14 test verdi, 24/24 pagine,
   html-validate 0 errori, 61 collegamenti, responsive 48/48, Lighthouse
   100 di accessibilità su tutte le pagine provate.
+- 2026-12-01 22:30 — **Il sito è su Cloudflare e l'accesso esiste davvero.**
+  Trasloco completato (intestazioni, funzione del modulo contatti, indirizzi)
+  e login scritto: una email, una password, tenute nelle impostazioni del
+  sito. Provato sul simulatore di Cloudflare e con un browser vero, non solo
+  con i test. Resta da collegare il salvataggio: oggi il pannello scrive
+  ancora solo nel browser di chi guarda.
 - 2026-12-01 21:30 — **L'accesso all'area riservata sarà una credenziale sola.**
   Scelta del proprietario dopo aver visto le alternative. Di conseguenza
   tolte la schermata Account (inviti, poteri, revoche) che era stata
@@ -753,6 +759,70 @@ l'isola del form contatti. Collection `progetti` estendibile via file Markdown.
     pannello e richiede una configurazione che il proprietario non vuole).
     Se un domani servisse distinguere le persone, l'ultima è quella a cui
     tornare.
+
+65. **Il sito passa da Netlify a Cloudflare Pages.** Netlify conta ogni
+    pubblicazione a crediti — 15 a deploy, una ventina al mese — e il tetto
+    arrivava addosso ogni mese. Cloudflare conta 500 build al mese: il
+    problema sparisce invece di essere amministrato. Scartate: restare su
+    Netlify pagando (un canone per un sito che non ne ha bisogno) e passare a
+    GitHub Pages (niente funzioni, quindi niente modulo contatti e niente
+    accesso).
+
+66. **Una pagina, un file (`build.format: 'file'`).** Trovato provando il
+    sito sul simulatore di Cloudflare, non leggendo la documentazione: con le
+    pagine scritte come cartelle, Cloudflare **aggiunge** la barra finale
+    mentre Netlify la toglieva. Ogni pagina avrebbe risposto con un rimando a
+    un indirizzo diverso da quello che dichiara come ufficiale.
+
+    Il contraccolpo è che `Astro.url.pathname` porta il `.html`, e questo
+    rompeva in silenzio tre cose: il canonical, la voce attiva del menù e il
+    filtro dei committenti in home. Per questo esiste
+    `src/lib/percorso-pubblico.ts`: un posto solo dove la differenza viene
+    riconciliata. L'alternativa — tenere le cartelle e togliere la barra con
+    una regola di reindirizzamento — è stata scartata perché la stessa regola
+    aveva già mandato il sito in errore su Netlify con un ciclo infinito, e
+    qui non si potrebbe provarla prima di pubblicare.
+
+67. **L'accesso è un biglietto firmato, non un elenco di sessioni.** Il sito
+    non ha un archivio e le funzioni nascono e muoiono a ogni richiesta, su
+    macchine diverse: un elenco in memoria sarebbe vuoto una volta su due. Il
+    server firma una scadenza con `ADMIN_SESSION_SECRET` e la mette in un
+    cookie HttpOnly, Secure, SameSite=Strict, per 30 giorni.
+
+    Il prezzo, scritto anche nel README perché non si scopra nel momento
+    sbagliato: non si può buttare fuori una singola sessione prima della
+    scadenza. Per invalidarle tutte — l'unico caso che conta, un computer
+    perso — si cambia il segreto. Scartato un archivio esterno (su Cloudflare
+    si chiama KV): un pezzo in più da mantenere per una funzione che serve
+    una volta ogni mai.
+
+68. **Si protegge la scrittura, non la pagina.** Scelta del proprietario fra
+    le due possibili. Chi conosce l'indirizzo `/admin/progetti` può scaricarne
+    il sorgente senza essere entrato; non può salvare niente.
+
+    Questo ha però fatto emergere un problema vero, trovato da un controllo
+    che Giorgio aveva scritto e che era rimasto indietro: nella pagina
+    pubblicata finiva l'anagrafica **intera**, committenti marcati
+    `visibile: false` compresi. Oggi erano nomi di comodo e non è trapelato
+    niente, ma il giorno in cui fossero clienti veri non ancora annunciati
+    sarebbe stato un errore serio e silenzioso. Ora nella build pubblicata
+    entra solo ciò che è già pubblico, e `scripts/check-admin.mjs` fallisce
+    se una bozza o un nascosto riappaiono.
+
+69. **Contro i tentativi a raffica: mezzo secondo su ogni accesso, più un
+    blocco dopo cinque errori.** Il ritardo è la difesa vera, perché vale
+    sempre; si applica anche agli accessi riusciti, altrimenti dal tempo di
+    risposta si capirebbe quando si è indovinato. Il blocco è un dosso, non
+    un muro: il conteggio vive nella memoria di una singola copia della
+    funzione e Cloudflare ne tiene molte. È scritto nel codice e nel README
+    invece di essere lasciato credere più robusto di quanto sia.
+
+70. **Due controlli del progetto sono stati rimessi in piedi, non aggirati.**
+    `check:html` girava con uno strumento che il progetto non dichiarava fra
+    le dipendenze (ora c'è), e `check:admin` pretendeva Microsoft Edge, quindi
+    non partiva in nessun ambiente automatico: ora usa il Chromium di sistema
+    con lo stesso criterio già adottato da `check:responsive`. Un controllo
+    che non parte è peggio di un controllo che manca, perché sembra esserci.
 
 ---
 

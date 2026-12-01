@@ -16,9 +16,9 @@ import {
   proteggiHtml,
   type DatiContatto,
   type Dipendenze,
-} from '../netlify/functions/contact.ts';
-import type { EsitoInvio, Mailer, MessaggioEmail } from '../netlify/functions/lib/mailer.ts';
-import { ConfigurazioneMancante } from '../netlify/functions/lib/mailer.ts';
+} from '../functions/_lib/contatti.ts';
+import type { EsitoInvio, Mailer, MessaggioEmail } from '../functions/_lib/mailer.ts';
+import { ConfigurazioneMancante } from '../functions/_lib/mailer.ts';
 
 const AMBIENTE = { destinatario: 'titolare@esempio.it', nomeMittente: 'PROJECTUNE' };
 

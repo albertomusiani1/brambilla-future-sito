@@ -1,0 +1,24 @@
+# Intestazioni HTTP servite da Cloudflare Pages.
+#
+# Sostituisce i blocchi [[headers]] di netlify.toml. Il formato è diverso ma
+# il contenuto è lo stesso, trascritto dal file precedente senza ritocchi:
+# percorso a inizio riga, intestazioni indentate sotto.
+#
+# Questo file sta in public/ perché Astro copia public/ dentro dist/, ed è
+# dist/ la cartella che Cloudflare pubblica.
+
+/*
+  X-Robots-Tag: noindex, nofollow
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

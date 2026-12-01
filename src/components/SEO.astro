@@ -1,4 +1,5 @@
 ---
+import { percorsoPubblico } from '../lib/percorso-pubblico.ts';
 /**
  * Blocco <head> condiviso: title, description, canonical assoluto,
  * Open Graph, Twitter Card e JSON-LD. Usato da ogni pagina del sito.
@@ -32,7 +33,7 @@ const {
   pubblicatoIl,
 } = Astro.props;
 
-const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const canonical = new URL(percorsoPubblico(Astro.url.pathname), Astro.site).href;
 const immagineAssoluta = new URL(immagine, Astro.site).href;
 const locale = defaultLocale;
 

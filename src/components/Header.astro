@@ -1,4 +1,5 @@
 ---
+import { percorsoPubblico } from '../lib/percorso-pubblico.ts';
 /**
  * Intestazione del sito.
  *
@@ -16,7 +17,7 @@
 import Logo from './Logo.astro';
 import { t } from '../i18n';
 
-const percorsoCorrente = Astro.url.pathname.replace(/\/$/, '') || '/';
+const percorsoCorrente = percorsoPubblico(Astro.url.pathname).replace(/\/$/, '') || '/';
 
 const voci = [
   { href: '/', etichetta: t('nav.home') },
