@@ -824,6 +824,19 @@ l'isola del form contatti. Collection `progetti` estendibile via file Markdown.
     con lo stesso criterio già adottato da `check:responsive`. Un controllo
     che non parte è peggio di un controllo che manca, perché sembra esserci.
 
+71. **Corretta un'affermazione sbagliata sul cambio password.** Avevo scritto,
+    qui e nel README, che cambiare `ADMIN_PASSWORD` nelle impostazioni del
+    sito ha effetto immediato. Leggendo la documentazione di Cloudflare per
+    preparare la guida al trasloco è saltato fuori il contrario: *«Changes
+    take effect on the next deployment»*. Le variabili sono legate alla
+    versione pubblicata, non lette a ogni richiesta. Finché non si
+    ripubblica, entra ancora la password vecchia.
+
+    Non è un dettaglio: è esattamente il momento in cui uno crede di aver
+    chiuso la porta e non l'ha chiusa. Corretto in README, .env.example e nel
+    commento di `functions/_lib/credenziali.ts`. Il codice non cambia —
+    sbagliata era solo la spiegazione.
+
 ---
 
 ## Versioni installate

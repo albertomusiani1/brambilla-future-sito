@@ -8,9 +8,11 @@
  * compaiono soltanto i loro nomi, e in `.env.example` dei valori finti.
  *
  * COME SI CAMBIA LA PASSWORD
- * Si cambia il valore nelle impostazioni del sito. Non serve toccare il
- * codice né ricostruire niente: le variabili si leggono a ogni richiesta.
- * È anche la risposta al «password dimenticata»: la rimetti tu in un minuto.
+ * Si cambia il valore nelle impostazioni del sito, senza toccare il codice.
+ * Attenzione a un dettaglio che conta nel momento sbagliato: su Cloudflare le
+ * variabili sono legate alla versione pubblicata, non lette a ogni richiesta,
+ * quindi il nuovo valore vale solo dopo aver ripubblicato. Finché non lo si
+ * fa, entra ancora la password vecchia.
  */
 import { leggiVariabileFacoltativa, type Variabili } from './mailer.ts';
 

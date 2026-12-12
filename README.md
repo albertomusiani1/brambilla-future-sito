@@ -901,17 +901,48 @@ Il lavoro è tutto di traduzione: nessun componente va rifattorizzato.
 > Cloudflare Pages conta **500 build al mese** e traffico illimitato. Il
 > problema sparisce invece di essere amministrato.
 
-1. Collegare il repository a Cloudflare Pages. `wrangler.toml` contiene già
-   comando e cartella: build `npm run build`, pubblicazione `dist`.
+0. **Due avvertenze da sapere prima di cominciare.**
+   - In cima alla guida di Cloudflare c'è un invito a usare *Workers Builds*
+     invece di Pages per i progetti nuovi. Noi restiamo su **Pages**: le
+     funzioni di questo sito sono scritte nella forma di Pages (cartella
+     `functions/`, file `public/_headers`), e Pages non è deprecato. Si
+     cambierà il giorno in cui ci sarà una ragione, non perché il pannello
+     suggerisce qualcosa.
+   - Scegliendo il collegamento a Git **non si potrà più passare al
+     caricamento manuale** per questo progetto. È la strada giusta per noi
+     (si pubblica con un `git push`), ma è una porta a senso unico.
+
+1. Collegare il repository: dal pannello di Cloudflare, pagina **Workers &
+   Pages** → **Create application** → in fondo alla pagina il collegamento
+   per proseguire su Pages (**Get started** o **Continue to Pages**) →
+   **Import an existing Git repository** → **GitHub** → scegliere
+   `brambilla-future-sito` → **Begin setup**.
+
+   Nella schermata di configurazione: *Framework preset* **Astro**, che
+   compila da sé *Build command* `npm run build` e *Build output directory*
+   `dist` — gli stessi valori che useremmo a mano. *Root directory
+   (advanced)* si lascia vuota. *Production branch*: `main`.
 2. Impostare le variabili d'ambiente elencate sopra, in
-   *Settings → Variables and Secrets*. Quelle dell'accesso
-   (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`) vanno marcate
-   come **Secret**, così restano nascoste anche nel pannello.
+   *Settings → Variables and Secrets → Add*. Per quelle dell'accesso
+   (`ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET`) premere **Encrypt** prima di
+   **Save**: diventano segreti e non sono più rileggibili nemmeno da chi
+   amministra. Vanno impostate **prima** della pubblicazione che le userà.
 3. Collegare il dominio. `astro.config.mjs` legge la variabile `SITE_URL`:
    su Cloudflare va impostata a mano una volta (Netlify la forniva da sé con
    il nome `URL`). Finché non c'è, vale `DOMINIO_DEFINITIVO` nel file.
 4. Le funzioni non vanno configurate: tutto ciò che sta in `functions/`
    diventa un indirizzo, e il percorso del file è l'indirizzo.
+
+5. **Il `wrangler.toml` del repository prende il comando.** Contiene la chiave
+   `pages_build_output_dir`, e la documentazione avverte che da quel momento
+   Pages usa la configurazione del file invece di quella del pannello. Per noi
+   va bene — il file contiene solo nome, cartella di pubblicazione e la data
+   di compatibilità, cioè esattamente ciò che vogliamo in produzione — ma va
+   saputo: **le impostazioni delle funzioni si cambiano lì, non nel
+   pannello**. Le variabili e i segreti restano invece nel pannello.
+
+La versione di Node si prende da `.node-version` (contiene `22`); senza quel
+file Cloudflare userebbe la sua predefinita.
 
 ### Le tre differenze vere emerse nel trasloco
 
@@ -976,15 +1007,21 @@ node -e "console.log(crypto.randomUUID()+crypto.randomUUID())"
 
 ### Come si cambia la password (ed è anche il «password dimenticata»)
 
-Si cambia il valore di `ADMIN_PASSWORD` nelle impostazioni del sito. Non serve
-toccare il codice né ricostruire niente: le variabili si leggono a ogni
-richiesta, quindi la nuova password vale dal secondo dopo. Chi ha già la
-sessione aperta resta dentro.
+Si cambia il valore di `ADMIN_PASSWORD` in *Settings → Variables and Secrets*.
+Non serve toccare il codice, ma **serve ripubblicare**: la documentazione di
+Cloudflare è esplicita — *«Changes take effect on the next deployment»*. Le
+variabili vengono legate alla versione pubblicata, non lette a ogni richiesta.
+Dal pannello si ripubblica l'ultima versione senza fare un commit nuovo.
 
-**Per buttare fuori tutti subito, da ogni dispositivo** — la cosa da fare se un
-computer con l'accesso aperto viene perso — si cambia invece
-`ADMIN_SESSION_SECRET`: da quel momento nessuna sessione in circolazione viene
-più riconosciuta.
+Finché non si ripubblica, **vale ancora la password vecchia**. È la cosa da
+sapere nel momento in cui serve davvero, quindi è scritta qui e non lasciata
+scoprire.
+
+Chi ha già la sessione aperta resta dentro: cambiare la password non caccia
+nessuno. **Per buttare fuori tutti, da ogni dispositivo** — la cosa da fare se
+un computer con l'accesso aperto viene perso — si cambia invece
+`ADMIN_SESSION_SECRET` e si ripubblica: da quel momento nessuna sessione in
+circolazione viene più riconosciuta.
 
 ### Come funziona, in breve
 
