@@ -9,7 +9,7 @@ import type { APIRoute } from 'astro';
  *
  * Nota importante — perché qui NON c'è "Disallow: /".
  * Per tenere il sito fuori da Google si usa l'intestazione X-Robots-Tag
- * (vedi netlify.toml), non un divieto di scansione. Sono cose diverse:
+ * (vedi public/_headers), non un divieto di scansione. Sono cose diverse:
  * "Disallow" dice ai motori di NON LEGGERE le pagine, e un motore che non
  * legge la pagina non può nemmeno vedere che gli stai chiedendo di non
  * indicizzarla — risultato, l'indirizzo può finire lo stesso nei risultati,
@@ -22,7 +22,7 @@ export const GET: APIRoute = ({ site }) => {
   const contenuto = `# ${base}
 # Generato automaticamente alla build: non modificare a mano.
 # Il blocco dell'indicizzazione non sta qui, ma nell'intestazione
-# X-Robots-Tag definita in netlify.toml.
+# X-Robots-Tag definita in public/_headers.
 
 User-agent: *
 Allow: /

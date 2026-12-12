@@ -915,3 +915,54 @@ proprietario e dal cliente, e non possono essere chiuse da qui:
    mockati; il primo invio reale va provato subito dopo il deploy, controllando che
    arrivino entrambe le email e che la copia al visitatore non finisca nella posta
    indesiderata.
+
+## Diario — 12 dicembre 2026: il sito va online su Cloudflare Pages
+
+Il primo tentativo di pubblicazione ha creato per sbaglio un **Worker**, non un
+progetto **Pages**. Non è stato un errore del proprietario: il pannello di
+Cloudflare mette in cima un banner che spinge verso i Worker, e la voce «Pages»
+è stata tolta dal menù «Create application». La costruzione è fallita e il sito
+non è mai stato raggiungibile (nessun indirizzo attivo, zero invocazioni).
+
+La causa è concreta, non burocratica: `wrangler.toml` contiene
+`pages_build_output_dir = "dist"`, una riga che esiste solo nel mondo Pages, e
+soprattutto la cartella `functions/` — dove stanno il modulo contatti e tutto
+l'accesso amministrativo — **è una convenzione Pages che i Worker non leggono**.
+Su un Worker il sito si sarebbe visto, ma il pulsante «entra» non avrebbe fatto
+nulla.
+
+**Decisione: restare su Pages**, invece di riscrivere le undici funzioni per il
+formato Worker. Motivo: il codice era già scritto e verificato contro il runtime
+Pages (24/24 risorse, 41/41 test, simulatore `wrangler pages dev`), e la
+documentazione di Cloudflare conferma che Pages non è deprecato — il banner
+riguarda le *nuove* applicazioni, non la fine del prodotto. L'alternativa
+scartata (conversione a Worker con assets statici e un router scritto a mano)
+costava circa un'ora di lavoro più il rifacimento di tutte le verifiche, per
+arrivare allo stesso risultato.
+
+Il progetto Pages si è dovuto creare da un **indirizzo diretto**
+(`/pages/new/provider/github`), perché dal menù del pannello non è più
+raggiungibile. La procedura guidata, una volta aperta, funziona ancora
+normalmente. Vale la pena annotarlo: se un domani il sito va rifatto, il
+pulsante non si troverà.
+
+Il nome del progetto è **`projectune`**, scelto per corrispondere al `name` già
+presente in `wrangler.toml` e per dare un indirizzo presentabile
+(`projectune.pages.dev`) invece del nome storico del repository.
+
+Verifiche eseguite sul sito pubblicato, non in locale: otto pagine a 200 senza
+redirect; `/progetti/` e `/servizi/` reindirizzano correttamente alla forma
+senza barra finale; 404 personalizzata servita; nessun canonical contiene
+`.html`; tutte le intestazioni di sicurezza presenti, compreso
+`X-Robots-Tag: noindex, nofollow` che tiene il sito fuori da Google; cache di un
+anno sui file statici; `check-pages.mjs` 24/24.
+
+Sull'accesso amministrativo, con le variabili d'ambiente ancora **non**
+impostate: la sessione senza cookie dà 401, l'origine estranea dà 403, il cambio
+credenziali dà 403, e il login risponde **503 dicendo quale variabile manca**.
+Cioè il sistema **si chiude**, non si apre, quando è configurato a metà. Era il
+comportamento voluto ed è ora verificato sul sito vero.
+
+Corretti due commenti rimasti indietro in `src/pages/robots.txt.ts`, che
+rimandavano ancora a `netlify.toml` per la riga che blocca l'indicizzazione:
+quella riga oggi sta in `public/_headers`.
